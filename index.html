@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Разрушители Зависимостей</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #121212;
+            --card: #1e1e1e;
+            --text: #ffffff;
+            --accent: #ff4757;
+            --success: #2ed573;
+            --warning: #ffa502;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            color: var(--accent);
+            text-shadow: 0 0 20px rgba(255, 71, 87, 0.5);
+        }
+
+        .subtitle {
+            color: #aaa;
+            margin-bottom: 40px;
+            font-size: 18px;
+        }
+
+        /* Setup Screen */
+        .setup-box {
+            background: var(--card);
+            padding: 40px;
+            border-radius: 20px;
+            display: inline-block;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        input[type="number"] {
+            padding: 15px;
+            font-size: 24px;
+            width: 120px;
+            text-align: center;
+            border-radius: 10px;
+            border: 2px solid #333;
+            background: #333;
+            color: white;
+            margin: 20px 0;
+        }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: 800;
+            text-transform: uppercase;
+            transition: transform 0.2s;
+        }
+        .btn:hover { transform: scale(1.05); }
+
+        /* Game Screen */
+        .game-screen { display: none; }
+        
+        .targets-container {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            flex-wrap: wrap;
+            margin-bottom: 40px;
+        }
+
+        .target-card {
+            background: var(--card);
+            border-radius: 20px;
+            padding: 30px;
+            width: 250px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 3px solid transparent;
+            opacity: 0.6;
+        }
+
+        .target-card.active {
+            opacity: 1;
+            transform: scale(1.05);
+            border-color: var(--warning);
+            box-shadow: 0 0 30px rgba(255, 165, 2, 0.3);
+        }
+
+        .target-card.completed {
+            opacity: 0.3;
+            cursor: default;
+            border-color: var(--success);
+            filter: grayscale(1);
+        }
+
+        .emoji {
+            font-size: 100px;
+            display: block;
+            margin-bottom: 20px;
+            transition: transform 0.1s;
+        }
+
+        .target-card:active .emoji {
+            transform: scale(0.9) rotate(5deg);
+        }
+
+        .target-name {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 10px;
+            background: #333;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 10px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--accent);
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+
+        .target-card.completed .progress-fill {
+            background: var(--success);
+            width: 100%;
+        }
+
+        .stats {
+            font-size: 14px;
+            color: #aaa;
+            margin-top: 5px;
+        }
+
+        .hint {
+            margin-top: 20px;
+            font-size: 18px;
+            color: var(--success);
+            font-weight: bold;
+            min-height: 27px;
+        }
+
+        .student-counter {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(255,255,255,0.1);
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: bold;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal {
+            background: var(--card);
+            padding: 40px;
+            border-radius: 20px;
+            max-width: 500px;
+            width: 90%;
+            text-align: center;
+            border: 2px solid var(--accent);
+            animation: popIn 0.3s ease;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal h2 { margin-bottom: 20px; color: var(--accent); }
+        .modal p { margin-bottom: 30px; font-size: 18px; line-height: 1.5; }
+
+        .reason-btn {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            background: #333;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.2s;
+            text-align: left;
+        }
+        .reason-btn:hover { background: #444; }
+        .reason-btn i { margin-right: 10px; }
+
+        /* Final Screen */
+        .final-screen { display: none; }
+        .final-emoji { font-size: 120px; margin: 30px 0; animation: bounce 2s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        .final-stats {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            margin: 30px 0;
+        }
+        .final-stat-item {
+            background: var(--card);
+            padding: 20px;
+            border-radius: 15px;
+            min-width: 150px;
+        }
+        .final-stat-value { font-size: 32px; font-weight: 900; color: var(--success); }
+        .final-stat-label { font-size: 14px; color: #aaa; }
+
+        @media (max-width: 768px) {
+            .targets-container { flex-direction: column; align-items: center; }
+            .target-card { width: 100%; max-width: 300px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="student-counter" id="studentCounterDisplay">Ученик: 0 / 0</div>
+        <h1>💥 Разрушители Зависимостей</h1>
+        <p class="subtitle">Выбери врага здоровья и объясни свой выбор</p>
+
+        <!-- Экран настройки -->
+        <div id="setupScreen" class="setup-box">
+            <label>Сколько учеников в классе?</label><br>
+            <input type="number" id="totalStudentsInput" value="30" min="3">
+            <br>
+            <button class="btn" onclick="startGame()">Начать битву</button>
+        </div>
+
+        <!-- Экран игры -->
+        <div id="gameScreen" class="game-screen">
+            <div class="hint" id="balanceHint">Нажмите на цель, чтобы начать</div>
+            
+            <div class="targets-container">
+                <!-- Alcohol -->
+                <div class="target-card" id="card-alcohol" onclick="selectTarget('alcohol')">
+                    <span class="emoji">🍺</span>
+                    <div class="target-name">Алкоголь</div>
+                    <div class="stats"><span id="count-alcohol">0</span> / <span id="target-alcohol">0</span></div>
+                    <div class="progress-bar"><div class="progress-fill" id="fill-alcohol"></div></div>
+                </div>
+
+                <!-- Cigarettes -->
+                <div class="target-card" id="card-smoke" onclick="selectTarget('smoke')">
+                    <span class="emoji">🚬</span>
+                    <div class="target-name">Сигареты</div>
+                    <div class="stats"><span id="count-smoke">0</span> / <span id="target-smoke">0</span></div>
+                    <div class="progress-bar"><div class="progress-fill" id="fill-smoke"></div></div>
+                </div>
+
+                <!-- Drugs -->
+                <div class="target-card" id="card-drugs" onclick="selectTarget('drugs')">
+                    <span class="emoji">💊</span>
+                    <div class="target-name">Вредные вещества</div>
+                    <div class="stats"><span id="count-drugs">0</span> / <span id="target-drugs">0</span></div>
+                    <div class="progress-bar"><div class="progress-fill" id="fill-drugs"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Экран финала -->
+        <div id="finalScreen" class="final-screen">
+            <div class="final-emoji">🏆</div>
+            <h1>Зависимости Уничтожены!</h1>
+            <p class="subtitle">Класс сделал правильный выбор</p>
+            
+            <div class="final-stats">
+                <div class="final-stat-item">
+                    <div class="final-stat-value" id="final-alcohol">0</div>
+                    <div class="final-stat-label">Ударов по алкоголю</div>
+                </div>
+                <div class="final-stat-item">
+                    <div class="final-stat-value" id="final-smoke">0</div>
+                    <div class="final-stat-label">Ударов по сигаретам</div>
+                </div>
+                <div class="final-stat-item">
+                    <div class="final-stat-value" id="final-drugs">0</div>
+                    <div class="final-stat-label">Ударов по веществам</div>
+                </div>
+            </div>
+
+            <button class="btn" onclick="location.reload()">🔄 Начать заново</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно вопроса -->
+    <div class="modal-overlay" id="reasonModal">
+        <div class="modal">
+            <h2 id="modalTitle">Почему ты выбрал это?</h2>
+            <p id="modalText">Объясни классу, почему это вредно, и нажми «Удар!»</p>
+            
+            <button class="reason-btn" onclick="submitVote('Вредит здоровью')">❤️ Потому что это вредит здоровью</button>
+            <button class="reason-btn" onclick="submitVote('Мешает учиться')">📚 Потому что это мешает учиться</button>
+            <button class="reason-btn" onclick="submitVote('Портит внешность')">😎 Потому что это портит внешность</button>
+            <button class="reason-btn" onclick="submitVote('Свой вариант')">💬 Свой вариант (устно)</button>
+            
+            <button class="btn" style="width:100%; margin-top:20px; background:var(--success);" onclick="submitVote('Удар!')">💥 УДАР!</button>
+            <button style="background:none; border:none; color:#777; margin-top:10px; cursor:pointer;" onclick="closeModal()">Отмена</button>
+        </div>
+    </div>
+
+    <script>
+        let totalStudents = 30;
+        let currentStudent = 1;
+        let targets = {
+            alcohol: { count: 0, target: 0, name: 'Алкоголь' },
+            smoke: { count: 0, target: 0, name: 'Сигареты' },
+            drugs: { count: 0, target: 0, name: 'Вредные вещества' }
+        };
+        let selectedTarget = null;
+
+        function startGame() {
+            const input = document.getElementById('totalStudentsInput');
+            totalStudents = parseInt(input.value) || 30;
+            
+            // Расчет цели для каждой группы (делим поровну)
+            const baseTarget = Math.floor(totalStudents / 3);
+            const remainder = totalStudents % 3;
+            
+            targets.alcohol.target = baseTarget + (remainder > 0 ? 1 : 0);
+            targets.smoke.target = baseTarget + (remainder > 1 ? 1 : 0);
+            targets.drugs.target = baseTarget;
+
+            updateUI();
+            
+            document.getElementById('setupScreen').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'block';
+            updateHint();
+        }
+
+        function selectTarget(key) {
+            if (targets[key].count >= targets[key].target) {
+                // Если цель уже достигнута, не даем выбрать (или предупреждаем)
+                alert('Эта зависимость уже разрушена! Выбери другую.');
+                return;
+            }
+
+            selectedTarget = key;
+            document.getElementById('modalTitle').innerText = `Борьба с: ${targets[key].name}`;
+            document.getElementById('reasonModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('reasonModal').style.display = 'none';
+            selectedTarget = null;
+        }
+
+        function submitVote(reason) {
+            if (!selectedTarget) return;
+
+            // Обновляем счетчик
+            targets[selectedTarget].count++;
+            currentStudent++;
+
+            // Анимация и обновление
+            updateUI();
+            closeModal();
+
+            if (currentStudent > totalStudents) {
+                setTimeout(showFinal, 500);
+            } else {
+                updateHint();
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('studentCounterDisplay').innerText = `Ученик: ${currentStudent - 1} / ${totalStudents}`;
+
+            ['alcohol', 'smoke', 'drugs'].forEach(key => {
+                const t = targets[key];
+                document.getElementById(`count-${key}`).innerText = t.count;
+                document.getElementById(`target-${key}`).innerText = t.target;
+                
+                const percent = (t.count / t.target) * 100;
+                document.getElementById(`fill-${key}`).style.width = `${Math.min(percent, 100)}%`;
+
+                const card = document.getElementById(`card-${key}`);
+                if (t.count >= t.target) {
+                    card.classList.add('completed');
+                    card.classList.remove('active');
+                } else {
+                    card.classList.remove('completed');
+                }
+            });
+        }
+
+        function updateHint() {
+            const hint = document.getElementById('balanceHint');
+            
+            // Находим цели, которые еще не заполнены
+            const available = Object.keys(targets).filter(k => targets[k].count < targets[k].target);
+            
+            if (available.length === 0) {
+                hint.innerText = "Все зависимости разрушены!";
+                hint.style.color = "var(--success)";
+                return;
+            }
+
+            // Находим самую отстающую цель (чтобы подсказать)
+            let minCount = 999;
+            let needHelp = [];
+            
+            available.forEach(k => {
+                if (targets[k].count < minCount) {
+                    minCount = targets[k].count;
+                    needHelp = [k];
+                } else if (targets[k].count === minCount) {
+                    needHelp.push(k);
+                }
+            });
+
+            const names = needHelp.map(k => targets[k].name).join(', ');
+            hint.innerText = `👉 Сейчас лучше выбрать: ${names}`;
+            hint.style.color = "var(--warning)";
+
+            // Подсветка карточек
+            document.querySelectorAll('.target-card').forEach(c => c.classList.remove('active'));
+            needHelp.forEach(k => {
+                document.getElementById(`card-${k}`).classList.add('active');
+            });
+        }
+
+        function showFinal() {
+            document.getElementById('gameScreen').style.display = 'none';
+            document.getElementById('finalScreen').style.display = 'block';
+            document.getElementById('studentCounterDisplay').style.display = 'none';
+
+            document.getElementById('final-alcohol').innerText = targets.alcohol.count;
+            document.getElementById('final-smoke').innerText = targets.smoke.count;
+            document.getElementById('final-drugs').innerText = targets.drugs.count;
+        }
+    </script>
+</body>
+</html>
